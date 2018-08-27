@@ -87,21 +87,64 @@ update Trade set PayState=Payed where PayState=UnPay and Id=?;
 #### 2.1.4 签名校验及参数值编码
 :star:`非常重要`:star:绝大部分平台接入失败都卡在签名这一步，请仔细阅读下面各点。
 
+##### 2.1.4.1 注意点
 1. 拼接在请求URL上的参数，需要进行URLEncode, 如`String param = URLEncoder.encode("2014-01-01 12:12:12", "UTF-8");`, 输出为`2014-01-01+12%3A12%3A12`
 1. `第三方Server`请求`PayServer`的接口，传递的参数中的`sign签名`字段的操作
 	+ 将参与签名的参数进行`字符串拼接` (参与签名计算的参数会在每个接口中进行说明)
 	+ :star:`需要、需要、需要`:star:进行`URLEncode`
-	+ 使用`Android Demo`工程的类`im.yixin.game.demo.rsa.RSA`中的`RSA.sign()`接口和:star:`游戏方私钥`:star:生成签名串
+	+ 使用`Android Demo`工程的类`im.yixin.game.demo.rsa.RSA`中的`RSA.sign()`接口和:star:`游戏方私钥`:star:以及上述拼接字符串生成签名串
 1. `第三方Server`请求`PayServer`的接口后校验返回的参数中的`sign签名`字段的操作
 	+ 将参与签名的参数进行`字符串拼接` (参与签名计算的参数会在每个接口中进行说明)
 	+ :star:`不需要、不需要、不需要`:star:进行`URLEncode`
-	+ 使用`Android Demo`工程的类`im.yixin.game.demo.rsa.RSA`中的`RSA.sign()`接口和:star:`平台公钥`:star:生成签名串
-	+ 比较`sign`参数与上一步生成的签名串，不匹配则拒绝
+	+ 使用`Android Demo`工程的类`im.yixin.game.demo.rsa.RSA`中的`RSA.verify()`接口和:star:`平台公钥`:star:以及上述拼接字符串验证`sign`参数是否正确，正确再执行业务逻辑
 1. `第三方Server`接收`PayServer`的支付通知回调接口的`sign签名`字段操作
 	+ 将参与签名的参数进行`字符串拼接` (参与签名计算的参数会在每个接口中进行说明)
 	+ :star:`需要、需要、需要`:star:进行`URLEncode`
-	+ 使用`Android Demo`工程的类`im.yixin.game.demo.rsa.RSA`中的`RSA.sign()`接口和:star:`平台公钥`:star:生成签名串
-	+ 比较`sign`参数与生成的签名串，不匹配则拒绝
+	+ 使用`Android Demo`工程的类`im.yixin.game.demo.rsa.RSA`中的`RSA.verify()`接口和:star:`平台公钥`:star:以及上述拼接字符串验证`sign`参数是否正确，正确再执行业务逻辑
+##### 2.1.4.2 生成和验证签名Java Demo
+`php`、`python`Demo请参考Android SDK文档包中的`doc/服务端`
+
+```java
+// 生成签名 需要哪些参数请仔细看每个接口的说明
+StringBuilder signSrcSb = new StringBuilder();
+signSrcSb.append(v);
+signSrcSb.append(thirdpart_orderid);
+signSrcSb.append(thirdpart_ordertime);
+signSrcSb.append(tradeName);
+signSrcSb.append(access_token);
+// 如果goodscount为1或不传则不需要添加此项
+if (goodscount > 1L) {
+    signSrcSb.append(goodscount);
+}
+// 需不需要Encode，参考每个接口的说明，每个都不一样，请仔细看，不需要的话直接用
+// String signSrc = signSrcSb.toString(); 即可
+String signSrc = URLEncoder.encode(signSrcSb.toString(), "UTF-8");
+// 注意看接口说明，一般情况生成签名用privateKey，验证签名用publicKey
+PrivateKey privateKey = RSA.getPrivateKey("游戏方私钥");
+String sign = RSA.sign(privateKey, signSrc);
+```
+
+```java
+// 验证签名 具体需要拼接哪些参数，请查看后续接口文档
+StringBuilder signSrcSb4Ret = new StringBuilder();
+signSrcSb4Ret.append(retMap.get("v"));
+signSrcSb4Ret.append(retMap.get("thirdpart_orderid"));
+signSrcSb4Ret.append(retMap.get("thirdpart_ordertime"));
+signSrcSb4Ret.append(retMap.get("result"));
+signSrcSb4Ret.append(retMap.get("trade_serialid"));
+signSrcSb4Ret.append(retMap.get("goodsprice"));
+signSrcSb4Ret.append(retMap.get("goodsamount"));
+signSrcSb4Ret.append(retMap.get("pay_url"));
+if (goodscount > 1L) {
+    signSrcSb4Ret.append(goodscount);
+}
+// 
+PublicKey publicKey = RSA.getPublicKey("平台公钥")
+// signSrcSb4Ret.toString() 查看接口文档决定此处是否需要URLEncode
+// 验证失败则抛出异常
+RSA.verify(publicKey, sign, signSrcSb4Ret.toString());
+```
+
 
 ### 2.2 返回异常说明
 异常码|说明|用户页面提示文案
@@ -143,7 +186,7 @@ tradeName|商品名称|小写英文字母或数字或中文|String(240)|是
 price|商品单价|金额，可以支持小数|String|是
 access_token|oauth token|登陆时返回，用于账号验证。|String|是
 goodscount|购买数量|为兼容老版，不传默认为1|Int|否
-sign|签名|参与签名的参数:star:严格:star:依照以下顺序，中间的`+`表示前后字符串直接拼接，不要把`+`加到字符串中，拼接后:star:`需要URLEncode`:star:, `v+thirdpart_orderid+thirdpart_ordertime+tradeName+access_token+goodscount`,`goodscount`不传或者为1时:star:`不参与`:star:签名字符串拼接,使用:star:`游戏方私钥`:star:进行签名计算|String|是
+sign|签名|请先阅读[2.1.4 签名校验及参数值编码](https://github.com/dingbupt/cloudgame-doc/wiki/cloudgame-server-doc#214-%E7%AD%BE%E5%90%8D%E6%A0%A1%E9%AA%8C%E5%8F%8A%E5%8F%82%E6%95%B0%E5%80%BC%E7%BC%96%E7%A0%81),参与签名的参数:star:严格:star:依照以下顺序，中间的`+`表示前后字符串直接拼接，不要把`+`加到字符串中，拼接后:star:`需要URLEncode`:star:, `v+thirdpart_orderid+thirdpart_ordertime+tradeName+access_token+goodscount`,`goodscount`不传或者为1时:star:`不参与`:star:签名字符串拼接,使用:star:`游戏方私钥`:star:进行签名生成计算|String|是
 
 #### 2.3.3 返回值
 + 返回值格式: `JSON`
@@ -167,7 +210,7 @@ trade_serialid|支付平台订单序列号||String
 goodsprice|商品单价|两位小数点|String
 goodsamount|支付总金额|两位小数点|String
 pay_url|支付工具页面跳转url|包含支付页面需要的参数。第三方Server需要原样返回给客户端。|String
-sign|签名|参与签名的参数:star:严格:star:依照以下顺序，中间的`+`表示前后字符串直接拼接，不要把`+`加到字符串中，拼接后:star:`不需要URLEncode`:star:，`v+thirdpart_orderid+thirdpart_ordertime+result+trade_serialid+goodsprice+goodsamount+pay_url+goodscount`, `goodscount`为请求时的参数，不传或者为1时:star:`不参与`:star:签名字符串拼接，使用:star:`平台公钥`:star:进行签名计算|String
+sign|签名|请先阅读[2.1.4 签名校验及参数值编码](https://github.com/dingbupt/cloudgame-doc/wiki/cloudgame-server-doc#214-%E7%AD%BE%E5%90%8D%E6%A0%A1%E9%AA%8C%E5%8F%8A%E5%8F%82%E6%95%B0%E5%80%BC%E7%BC%96%E7%A0%81),参与签名的参数:star:严格:star:依照以下顺序，中间的`+`表示前后字符串直接拼接，不要把`+`加到字符串中，拼接后:star:`不需要URLEncode`:star:，`v+thirdpart_orderid+thirdpart_ordertime+result+trade_serialid+goodsprice+goodsamount+pay_url+goodscount`, `goodscount`为请求时的参数，不传或者为1时:star:`不参与`:star:签名字符串拼接，使用:star:`平台公钥`:star:进行签名验证计算|String
 ### 2.4 PayServer异步支付通知
 本接口为流程图中的`异步发送支付通知 4.1`接口。Android页面通知可能因为网络故障导致通知失败，需要`PayServer`多次异步通知来保证通知到`第三方Server`。
 
@@ -200,7 +243,7 @@ paytooltype|支付工具类型||int
 notifyid|通知内部id|用于校验|long
 notifytime|通知时间戳||long
 from|来源参数|值固定为`backend`|String
-sign|签名|参与签名的参数:star:严格:star:依照以下顺序，中间的`+`表示前后字符串直接拼接，不要把`+`加到字符串中，拼接后:star:`需要URLEncode`:star:, `v+thirdpart_orderid+thirdpart_ordertime+tradeName+result+trade_serialid+goodsprice+goodsamount+paystatus+paytime+paytooltype+notifyid+notifytime+from`,使用:star:`平台公钥`:star:进行签名计算|String
+sign|签名|请先阅读[2.1.4 签名校验及参数值编码](https://github.com/dingbupt/cloudgame-doc/wiki/cloudgame-server-doc#214-%E7%AD%BE%E5%90%8D%E6%A0%A1%E9%AA%8C%E5%8F%8A%E5%8F%82%E6%95%B0%E5%80%BC%E7%BC%96%E7%A0%81),参与签名的参数:star:严格:star:依照以下顺序，中间的`+`表示前后字符串直接拼接，不要把`+`加到字符串中，拼接后:star:`需要URLEncode`:star:, `v+thirdpart_orderid+thirdpart_ordertime+tradeName+result+trade_serialid+goodsprice+goodsamount+paystatus+paytime+paytooltype+notifyid+notifytime+from`,使用:star:`平台公钥`:star:进行签名验证计算|String
 #### 2.4.3 返回值
 成功处理则返回`success`这7个字符，失败返回`fail`。
 ### 2.5 获取用户信息

@@ -104,6 +104,7 @@ update Trade set PayState=Payed where PayState=UnPay and Id=?;
 ##### 2.1.4.2 生成和验证签名Java Demo
 `php`、`python`Demo请参考Android SDK文档包中的`doc/服务端`
 
+* 生成签名流程
 ```java
 // 生成签名 需要哪些参数请仔细看每个接口的说明
 StringBuilder signSrcSb = new StringBuilder();
@@ -123,7 +124,7 @@ String signSrc = URLEncoder.encode(signSrcSb.toString(), "UTF-8");
 PrivateKey privateKey = RSA.getPrivateKey("游戏方私钥");
 String sign = RSA.sign(privateKey, signSrc);
 ```
-
+* 验证签名流程
 ```java
 // 验证签名 具体需要拼接哪些参数，请查看后续接口文档
 StringBuilder signSrcSb4Ret = new StringBuilder();

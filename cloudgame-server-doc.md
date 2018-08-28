@@ -184,7 +184,7 @@ v|接口版本号|接口版本号。将来版本兼容使用。该参数请从�
 thirdpart_orderid|第三方唯一订单id|同一订单	String(64)|是
 thirdpart_ordertime|第三方订单下单时间|格式(yyyy-MM-dd HH:mm:ss)|String(64)|是
 tradeName|商品名称|小写英文字母或数字或中文|String(240)|是
-price|商品单价|金额，可以支持小数|String|是
+price|商品单价|金额，单位元，精确到分，如0.01元|String|是
 access_token|oauth token|登陆时返回，用于账号验证。|String|是
 goodscount|购买数量|为兼容老版，不传默认为1|Int|否
 sign|签名|请先阅读[2.1.4 签名校验及参数值编码](https://github.com/dingbupt/cloudgame-doc/wiki/cloudgame-server-doc#214-%E7%AD%BE%E5%90%8D%E6%A0%A1%E9%AA%8C%E5%8F%8A%E5%8F%82%E6%95%B0%E5%80%BC%E7%BC%96%E7%A0%81),参与签名的参数:star:严格:star:依照以下顺序，中间的`+`表示前后字符串直接拼接，不要把`+`加到字符串中，拼接后:star:`需要URLEncode`:star:, `v+thirdpart_orderid+thirdpart_ordertime+tradeName+access_token+goodscount`,`goodscount`不传或者为1时:star:`不参与`:star:签名字符串拼接,使用:star:`游戏方私钥`:star:进行签名生成计算|String|是
@@ -208,8 +208,8 @@ thirdpart_orderid|第三方唯一订单id||String
 thirdpart_ordertime|第三方订单下单时间||String
 result|返回结果|正常0、异常时返回异常号|int
 trade_serialid|支付平台订单序列号||String
-goodsprice|商品单价|两位小数点|String
-goodsamount|支付总金额|两位小数点|String
+goodsprice|商品单价|单位元，精确到分，如0.01元|String
+goodsamount|支付总金额|单位元，精确到分，如0.01元|String
 pay_url|支付工具页面跳转url|包含支付页面需要的参数。第三方Server需要原样返回给客户端。|String
 sign|签名|请先阅读[2.1.4 签名校验及参数值编码](https://github.com/dingbupt/cloudgame-doc/wiki/cloudgame-server-doc#214-%E7%AD%BE%E5%90%8D%E6%A0%A1%E9%AA%8C%E5%8F%8A%E5%8F%82%E6%95%B0%E5%80%BC%E7%BC%96%E7%A0%81),参与签名的参数:star:严格:star:依照以下顺序，中间的`+`表示前后字符串直接拼接，不要把`+`加到字符串中，拼接后:star:`不需要URLEncode`:star:，`v+thirdpart_orderid+thirdpart_ordertime+result+trade_serialid+goodsprice+goodsamount+pay_url+goodscount`, `goodscount`为请求时的参数，不传或者为1时:star:`不参与`:star:签名字符串拼接，使用:star:`平台公钥`:star:进行签名验证计算|String
 ### 2.4 PayServer异步支付通知
@@ -236,8 +236,8 @@ thirdpart_ordertime|第三方订单下单时间||String
 tradeName|商品名称||String
 result|返回结果|正常0、异常时返回异常号。返回异常时其他字段可能不返回。|int
 trade_serialid|支付平台订单序列号||String
-goodsprice|商品单价|两位小数点。如果paytooltype是手机话费支付则需要更新商品和金额信息|String
-goodsamount|支付金额|两位小数点。如果paytooltype是手机话费支付则需要更新商品和金额信息|String
+goodsprice|商品单价|单位元，精确到分，如0.01元|String
+goodsamount|支付金额|单位元，精确到分，如0.01元|String
 paystatus|支付结果|支付状态：0未支付1已支付成功2关闭。result返回0时才有此字段。|int
 paytime|付款时间||long
 paytooltype|支付工具类型||int
